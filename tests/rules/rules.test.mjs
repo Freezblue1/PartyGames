@@ -259,6 +259,65 @@ describe("lobby reactions", () => {
   });
 });
 
+describe("Fourchette rooms", () => {
+  const room = { hostUid: "acct_alice", phase: "play", gameId: "g", round: 1, revealed: 0,
+    deck: [{ t: "Combien de marches ?", a: 1665, u: "marches", l: 2 }, { t: "Combien de frères a Bob ?", a: 2, u: "frères", l: "m", by: "acct_bob" }] };
+  const seedRoom = (extra = {}) => seed(async db => {
+    await setDoc(doc(db, "fcRooms/ABCD"), { ...room, ...extra });
+    await setDoc(doc(db, "fcRooms/ABCD/players/acct_alice"), { nick: "Alice", color: "#D93A26" });
+    await setDoc(doc(db, "fcRooms/ABCD/players/acct_bob"), { nick: "Bob", color: "#2F62D0" });
+  });
+  const guess = (db, uid, lo, hi, round = 1, extra = {}) =>
+    setDoc(doc(db, `fcRooms/ABCD/guesses/g_${round}_${uid}`), { gameId: "g", round, uid, lo, hi, at: 1, ...extra });
+  it("a player gives a range for the current question, and can change it", async () => {
+    await seedRoom();
+    await assertSucceeds(guess(bob(), "acct_bob", 1500, 2000));
+    await assertSucceeds(guess(bob(), "acct_bob", 1600, 1700));
+    await assertSucceeds(getDocs(collection(alice(), "fcRooms/ABCD/guesses")));
+  });
+  it("refuses an upside-down, negative or oversized range, extra fields, someone else's range", async () => {
+    await seedRoom();
+    await assertFails(guess(bob(), "acct_bob", 2000, 1500));
+    await assertFails(guess(bob(), "acct_bob", -5, 10));
+    await assertFails(guess(bob(), "acct_bob", 0, 1e16));
+    await assertFails(guess(bob(), "acct_bob", "1", "2"));
+    await assertFails(guess(bob(), "acct_bob", 1, 2, 1, { pts: 100 }));
+    await assertFails(guess(bob(), "acct_alice", 1, 2));
+    await assertFails(guess(guest(), "anon_1", 1, 2));   // not at the table
+  });
+  it("too late once the answer is shown, or for another question", async () => {
+    await seedRoom({ revealed: 1 });
+    await assertFails(guess(bob(), "acct_bob", 1, 2));
+    await seedRoom();
+    await assertFails(guess(bob(), "acct_bob", 1, 2, 2));
+  });
+  it("the author of a house question cannot answer it; the others can", async () => {
+    await seedRoom({ round: 2 });
+    await assertFails(guess(bob(), "acct_bob", 2, 2, 2));
+    await assertSucceeds(guess(alice(), "acct_alice", 1, 3, 2));
+  });
+  it("house questions: a number for an answer, deleted by their author or the host only", async () => {
+    await seedRoom({ phase: "lobby" });
+    const q = { text: "Combien de frères a Bob ?", a: 2, u: "frères", by: "acct_bob", at: 1 };
+    await assertSucceeds(setDoc(doc(bob(), "fcRooms/ABCD/custom/q1"), q));
+    await assertFails(setDoc(doc(bob(), "fcRooms/ABCD/custom/q2"), { ...q, a: "deux" }));
+    await assertFails(setDoc(doc(bob(), "fcRooms/ABCD/custom/q3"), { ...q, a: -1 }));
+    await assertFails(setDoc(doc(bob(), "fcRooms/ABCD/custom/q4"), { ...q, by: "acct_alice" }));
+    await assertFails(setDoc(doc(guest(), "fcRooms/ABCD/custom/q5"), { ...q, by: "anon_1" }));
+    await seed(db => setDoc(doc(db, "fcRooms/ABCD/players/acct_carol"), { nick: "Carol", color: "#18825A" }));
+    await assertFails(deleteDoc(doc(carol(), "fcRooms/ABCD/custom/q1")));
+    await assertSucceeds(deleteDoc(doc(alice(), "fcRooms/ABCD/custom/q1")));
+  });
+  it("only the host runs the game; a player may take over a silent host", async () => {
+    await seedRoom();
+    await assertFails(updateDoc(doc(bob(), "fcRooms/ABCD"), { revealed: 1 }));
+    await assertSucceeds(updateDoc(doc(alice(), "fcRooms/ABCD"), { revealed: 1 }));
+    await assertSucceeds(updateDoc(doc(bob(), "fcRooms/ABCD"), { hostUid: "acct_bob" }));   // Alice's player has no « seen » stamp
+  });
+  it("its stats can be kept in the account", () =>
+    assertSucceeds(setDoc(doc(alice(), "profiles/acct_alice/stats/fourchette"), { data: "{}", games: 1, wins: 1, at: 1 })));
+});
+
 describe("account server data", () => {
   const paths = ["accounts/x", "accountDevices/x", "accountIps/x", "accountsArchive/x", "loginIps/x", "errors/x", "errorIps/x"];
   it("no phone can read or write it", async () => {

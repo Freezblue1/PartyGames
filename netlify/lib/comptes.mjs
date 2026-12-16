@@ -31,7 +31,7 @@ const LOGIN_IP_MAX = 30, LOGIN_IP_WINDOW_MS = 15 * 60 * 1000;   // ratés par co
 const GROUP_IDLE_MS = 3 * 24 * 3600 * 1000;                        // un groupe où personne n'est passé depuis 3 jours est fermé
 const ROOM_IDLE_MS = 24 * 3600 * 1000;                             // une partie sans aucune action depuis 24 h est effacée
 const ERROR_KEEP_MS = 30 * 24 * 3600 * 1000, ERROR_IP_MAX = 30, ERROR_IP_WINDOW_MS = 3600 * 1000;
-export const ROOM_COLLECTIONS = ["rooms", "ucRooms", "lgRooms", "prRooms", "bmRooms", "pdRooms", "qsRooms", "pkRooms", "kmRooms"];
+export const ROOM_COLLECTIONS = ["rooms", "ucRooms", "lgRooms", "prRooms", "bmRooms", "pdRooms", "qsRooms", "pkRooms", "kmRooms", "fcRooms"];
 const IP_MAX = 20, IP_WINDOW_MS = 24 * 3600 * 1000;
 const DEVICE_RE = /^[A-Za-z0-9-]{16,64}$/;
 

@@ -1,4 +1,4 @@
-// « Ce soir on joue » : ce qui est commun à l'accueil et aux neuf jeux.
+// « Ce soir on joue » : ce qui est commun à l'accueil et aux dix jeux.
 //   - le compte (connexion, inscription, couleur, mot de passe, suppression) et sa fenêtre
 //   - les stats de chaque jeu, gardées dans le compte, et le classement du groupe
 //   - les groupes : qui est là, le chef (que l'on peut passer ou reprendre) ; quand le chef entre dans une partie,
@@ -14,9 +14,10 @@ const FB = window.LG_FB || window.UC_FB || "https://www.gstatic.com/firebasejs/1
 export const COLORS = ["#D93A26", "#2F62D0", "#18825A", "#7C47CC", "#B86400", "#C2307C", "#0F7C8F", "#5E5C17", "#8C3B1F", "#3D4A63"];
 export const GAMES = {
   quidenous: "Qui de nous…", undercover: "Undercover", "loup-garou": "Loup-Garou", photoroulette: "Photo Roulette",
-  "blanc-manger-coco": "Blanc-manger coco", perudo: "Perudo", quisuisje: "Qui suis-je ?", poker: "Poker", kems: "Kems"
+  "blanc-manger-coco": "Blanc-manger coco", perudo: "Perudo", quisuisje: "Qui suis-je ?", poker: "Poker", kems: "Kems",
+  fourchette: "Fourchette"
 };
-const ROOM_COLS = { quidenous: "rooms", undercover: "ucRooms", "loup-garou": "lgRooms", photoroulette: "prRooms", "blanc-manger-coco": "bmRooms", perudo: "pdRooms", quisuisje: "qsRooms", poker: "pkRooms", kems: "kmRooms" };
+const ROOM_COLS = { quidenous: "rooms", undercover: "ucRooms", "loup-garou": "lgRooms", photoroulette: "prRooms", "blanc-manger-coco": "bmRooms", perudo: "pdRooms", quisuisje: "qsRooms", poker: "pkRooms", kems: "kmRooms", fourchette: "fcRooms" };
 const NO_TV = new Set(["photoroulette"]);
 const ROOT = new URL("./", import.meta.url);
 const GAME = (() => { const seg = decodeURIComponent(location.pathname.slice(ROOT.pathname.length).split("/")[0]); return GAMES[seg] ? seg : null; })();
@@ -192,8 +193,8 @@ const ACHIEVEMENTS = [
   { icon: "🎲", name: "Première partie", desc: "Jouer une partie avec ton compte", goal: 1, val: T => T.games },
   { icon: "🔟", name: "Habitué", desc: "10 parties, tous jeux confondus", goal: 10, val: T => T.games },
   { icon: "💯", name: "Pilier de soirée", desc: "100 parties, tous jeux confondus", goal: 100, val: T => T.games },
-  { icon: "🧭", name: "Touche-à-tout", desc: "Jouer aux 9 jeux", goal: 9, val: T => T.played },
-  { icon: "👑", name: "Grand chelem", desc: "Gagner au moins une fois dans chacun des 9 jeux", goal: 9, val: T => T.wonIn },
+  { icon: "🧭", name: "Touche-à-tout", desc: `Jouer aux ${Object.keys(GAMES).length} jeux`, goal: Object.keys(GAMES).length, val: T => T.played },
+  { icon: "👑", name: "Grand chelem", desc: `Gagner au moins une fois dans chacun des ${Object.keys(GAMES).length} jeux`, goal: Object.keys(GAMES).length, val: T => T.wonIn },
   ...Object.entries(GAMES).map(([g, n]) => ({ icon: "🎯", name: `Fan de ${n}`, desc: `10 parties de ${n}`, goal: 10, val: (T, S) => S[g]?.games || 0 })),
   { icon: "🪢", name: "Sur le fil", desc: "Gagner un Dudo ou un Calza au Perudo avec un seul dé", goal: 1, val: (T, S) => N(S, "perudo", "clutch") },
   { icon: "🕵️", name: "Détecteur de mensonges", desc: "10 Dudos gagnants au Perudo", goal: 10, val: (T, S) => N(S, "perudo", "dudos") },
@@ -205,7 +206,9 @@ const ACHIEVEMENTS = [
   { icon: "🗒️", name: "Esprit vif", desc: "Trouver ton perso 10 fois à Qui suis-je ?", goal: 10, val: (T, S) => N(S, "quisuisje", "found") },
   { icon: "💰", name: "Requin", desc: "Remporter 20 pots au Poker", goal: 20, val: (T, S) => N(S, "poker", "pots") },
   { icon: "🃏", name: "Kems !", desc: "Réussir 5 Kems", goal: 5, val: (T, S) => N(S, "kems", "kems") },
-  { icon: "✋", name: "Contre-attaque", desc: "Réussir 3 contres au Kems", goal: 3, val: (T, S) => N(S, "kems", "contres") }
+  { icon: "✋", name: "Contre-attaque", desc: "Réussir 3 contres au Kems", goal: 3, val: (T, S) => N(S, "kems", "contres") },
+  { icon: "🍴", name: "Fine fourchette", desc: "25 bonnes fourchettes à Fourchette", goal: 25, val: (T, S) => N(S, "fourchette", "hits") },
+  { icon: "🏹", name: "Dans le mille", desc: "Donner la réponse exacte à Fourchette (une fourchette d'un seul nombre)", goal: 1, val: (T, S) => N(S, "fourchette", "exact") }
 ];
 function achievements(list) {
   const S = Object.fromEntries((list || []).map(s => [s.game, s]));

@@ -120,6 +120,15 @@ body{margin:0;min-height:100vh;background:var(--ground);color:var(--ink);font-fa
 .g-kms .quad i:nth-child(3){left:56px;top:4px;transform:rotate(5deg)}
 .g-kms .quad i:nth-child(4){left:84px;top:12px;transform:rotate(14deg);color:#D7261E}
 
+/* Fourchette */
+.g-fct .cover{background:#8FD6C4;color:#10201E}
+.g-fct .name{font:400 clamp(32px,9.5vw,40px)/1 "Dela Gothic One","Arial Black",sans-serif;letter-spacing:-.01em}
+.g-fct .span{right:16px;top:22px;display:flex;align-items:center;gap:6px;font:800 13px/1 Onest,system-ui,sans-serif;color:#10201E;transform:rotate(-4deg)}
+.g-fct .span i{font-style:normal}
+.g-fct .span .lo,.g-fct .span .hi{background:#F7FFFB;border:2px solid #10201E;border-radius:8px;padding:5px 6px;box-shadow:2px 2px 0 #10201E}
+.g-fct .span .track{position:relative;width:58px;height:12px;border:2px solid #10201E;border-radius:999px;background:#10201E}
+.g-fct .span .track b{position:absolute;left:58%;top:-12px;bottom:-12px;width:4px;margin-left:-2px;background:#E2452F;border:1.5px solid #10201E;border-radius:2px}
+
 /* how it works */
 .panel{background:var(--card);border:2.5px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px}
 .label{margin:0;font:800 12px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}

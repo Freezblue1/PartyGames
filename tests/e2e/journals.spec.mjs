@@ -62,6 +62,16 @@ const SAMPLES = {
     expect: ["@a demande « Suis-je un homme ? » → Oui (1 oui, 0 non).", "@b demande « Suis-je vivant ? » → Non", "@a propose « Napoléon » : trouvé ! C'était Napoléon."],
     board: "✓ Napoléon", rows: 2, rowText: "Cléopâtre"
   },
+  fourchette: {
+    state: { me: "a", players: [...two, P("c", "Cléo", "#18825A")],
+      guesses: [{ round: 1, uid: "a", lo: 1500, hi: 2000 }, { round: 1, uid: "b", lo: 1600, hi: 1700 }, { round: 1, uid: "c", lo: 100, hi: 200 },
+        { round: 2, uid: "a", lo: 12, hi: 12 }, { round: 2, uid: "b", lo: 1, hi: 10 }],
+      room: { gameId: "g", round: 2, revealed: 2, skipped: [], deck: [{ t: "Combien de marches pour le sommet de la tour Eiffel ?", a: 1665, u: "marches", l: 2 },
+        { t: "Combien de bières Cléo a bues ?", a: 12, u: "bières", l: "m", by: "c" }] } },
+    expect: ["« Combien de marches pour le sommet de la tour Eiffel ? »", "@b : entre 1 600 et 1 700 marches.", "@c : entre 100 et 200 marches.",
+      "Réponse : 1 665 marches.", "@b +83, @a +17.", "Question maison de @c, qui ne joue pas.", "@a +100 (dans le mille !)."],
+    notExpect: ["@c +", "@c : entre 1 "], board: "117 pts", rows: 3, rowText: "117 pts"
+  },
   poker: {
     state: { me: "a", players: two,
       hands: [{ n: 1, pot: 200, bf: false, d: { a: 100, b: -100 }, w: ["a"], sc: {}, bust: [], board: [0, 13, 26, 1, 2],
@@ -90,7 +100,7 @@ for (const [game, s] of Object.entries(SAMPLES)) {
     await page.goto(`/${game}/`);
     await expect.poll(() => page.evaluate(() => !!window.soireeDev?.state())).toBe(true);
     const j = await page.evaluate(sample => { Object.assign(window.soireeDev.state(), sample); return window.soireeDev.journal(); }, s.state);
-    const lines = j.events.map(e => [e.head, e.text].filter(Boolean).join(" | ")).join("\n");
+    const lines = j.events.map(e => [e.head, e.text].filter(Boolean).join(" | ")).join("\n").replace(/[\u202f\u00a0]/g, " ");  // French thousands spaces
     for (const t of s.expect) expect(lines, `${game} journal`).toContain(t);
     for (const t of s.notExpect || []) expect(lines).not.toContain(t);
     if (s.board) expect(JSON.stringify(j.events.filter(e => e.board).map(e => e.board))).toContain(s.board);

@@ -1,4 +1,4 @@
-// Real games, played to the end by separate browser sessions: Perudo, Undercover (3 players) and Poker.
+// Real games, played to the end by separate browser sessions: Perudo, Undercover (3 players), Poker and Fourchette.
 // Each one is then saved and replayed, so the game flow, the end screen, the save bar and the journal are all exercised.
 import { test, expect } from "@playwright/test";
 import { player, signUp, openRoom, firstWith, atEnd, beat, saveAndReplay } from "./helpers.mjs";
@@ -145,4 +145,79 @@ test("Poker: heads-up until one player has no chips left", async ({ browser }) =
 
   expect(errors).toEqual([]);
   await kim.ctx.close(); await kat.ctx.close();
+});
+
+test("Fourchette: a house question, ranges, points, achievement and replay", async ({ browser }) => {
+  const errors = [];
+  const fifi = await player(browser, "Fifi", errors), fred = await player(browser, "Fred", errors);
+  await signUp(fifi); await signUp(fred);
+  await openRoom("fourchette", fifi, [fred]);
+
+  await test.step("Fred adds a house question; the host keeps the game short", async () => {
+    await fred.page.locator("#custom-t").fill("Combien de frères a Fred");
+    await fred.page.locator("#custom-a").fill("2");
+    await fred.page.locator("#custom-u").fill("frères");
+    await fred.page.locator('[data-form="custom"] button[type="submit"]').click();
+    await expect(fifi.page.locator(".customs")).toContainText("Combien de frères a Fred ?");
+    await expect(fifi.page.locator(".customs")).toContainText("Réponse cachée");      // only its author sees the answer
+    await expect(fred.page.locator(".customs")).toContainText("Réponse : 2 frères");
+    await fifi.page.locator('input[data-count="count"]').evaluate(r => { r.value = r.min; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); });
+    await expect(fifi.page.locator('[data-act="start"]')).toContainText("3 questions");
+    await beat(fifi);
+    await fifi.page.locator('[data-act="start"]').click();
+  });
+
+  await test.step("three questions: Fifi always right on the dot, Fred wide; Fred sits out his own question", async () => {
+    let sawOwn = false;
+    for (let q = 0; q < 3; q++) {
+      await expect(fifi.page.locator(".qcard")).toContainText(`Question ${q + 1} sur 3`);
+      const item = await fifi.page.evaluate(() => { const r = window.soireeDev.state().room; return r.deck[r.round - 1]; });
+      const own = item.by && item.l === "m";
+      if (own) {
+        sawOwn = true;
+        await expect(fred.page.locator("#app")).toContainText("C'est ta question");
+        await expect(fred.page.locator('[data-form="guess"]')).toHaveCount(0);
+      } else {
+        await fred.page.locator("#lo").fill("0");
+        await fred.page.locator("#hi").fill(String(item.a * 2 + 10));
+        await fred.page.locator('[data-form="guess"] button[type="submit"]').click();
+        await expect(fred.page.locator(".panel.mine")).toBeVisible();
+      }
+      await fifi.page.locator("#lo").fill(String(item.a));
+      await fifi.page.locator("#hi").fill(item.a >= 1000 ? (item.a / 1000).toLocaleString("fr-FR") + " k" : String(item.a));   // "1,665 k" is understood too
+      await expect(fifi.page.locator("#hi-val")).not.toHaveText("?");
+      await fifi.page.locator('[data-form="guess"] button[type="submit"]').click();
+      // everyone answered: the answer falls on its own
+      await expect(fred.page.locator(".verdict")).toContainText("La réponse");
+      await expect(fifi.page.locator(".verdict")).toContainText("Dans le mille");
+      await expect(fifi.page.locator(".res li.win").first()).toContainText(own ? "+100" : /\+\d+/);
+      await beat(fifi);
+      await fifi.page.locator('[data-act="next"]').click();
+    }
+    expect(sawOwn).toBe(true);
+    await expect.poll(() => atEnd(fifi), { timeout: 20_000 }).toBe(true);
+    await expect(fred.page.locator(".rank li").first()).toContainText("Fifi");
+    await expect(fred.page.locator(".rank")).toContainText("Dans le mille");
+  });
+
+  await test.step("Fifi's stats and the « Dans le mille » achievement", async () => {
+    const prof = await fifi.page.evaluate(() => JSON.parse(localStorage.getItem("fct-profile")));
+    expect(prof).toMatchObject({ games: 1, wins: 1, exact: 3, hits: 3 });
+    await fifi.page.goto("/");
+    await fifi.page.locator("#acct").click();
+    await expect(fifi.page.locator(".so-ach li.so-got", { hasText: "Dans le mille" })).toBeVisible();
+    await fifi.page.locator('[data-so="close"]').click();
+  });
+
+  await test.step("the replay tells every range, the answer and the points", async () => {
+    const log = (await saveAndReplay(fred)).replace(/[  ]/g, " ");
+    expect(log).toContain("Question maison de Fred, qui ne joue pas.");
+    expect(log).toMatch(/Fred : entre 0 et [\d ]+/);
+    expect(log).toContain("Réponse : 2 frères.");
+    expect(log).toContain("Fifi +100 (dans le mille !).");
+    await expect(fred.page.locator(".so-final")).toContainText("Classement");
+  });
+
+  expect(errors).toEqual([]);
+  await fifi.ctx.close(); await fred.ctx.close();
 });

@@ -2,8 +2,9 @@ rules_version = '2';
 
 // Règles du projet Firebase partagé par « Qui de nous… » (collection rooms), « Undercover » (collection ucRooms),
 // « Loup-Garou » (collection lgRooms), « Photo Roulette » (collection prRooms), « Blanc-manger coco » (collection bmRooms),
-// « Perudo » (collection pdRooms), « Qui suis-je ? » (collection qsRooms), « Poker » (collection pkRooms) et « Kems » (collection kmRooms).
-// Ce fichier contient les règles DES NEUF JEUX : colle-le en entier dans la console, à la place de tout l'existant.
+// « Perudo » (collection pdRooms), « Qui suis-je ? » (collection qsRooms), « Poker » (collection pkRooms), « Kems » (collection kmRooms)
+// et « Fourchette » (collection fcRooms).
+// Ce fichier contient les règles DES DIX JEUX : colle-le en entier dans la console, à la place de tout l'existant.
 // Chaque joueur est connecté anonymement, ou avec son compte (request.auth.uid). L'admin a tous les droits. Le créateur d'une partie (hostUid) en est le modo.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -36,7 +37,7 @@ service cloud.firestore {
       match /stats/{game} {
         allow read: if signedIn();
         allow write: if hasAccount() && request.auth.uid == uid
-          && game in ['quidenous', 'undercover', 'loup-garou', 'photoroulette', 'blanc-manger-coco', 'perudo', 'quisuisje', 'poker', 'kems']
+          && game in ['quidenous', 'undercover', 'loup-garou', 'photoroulette', 'blanc-manger-coco', 'perudo', 'quisuisje', 'poker', 'kems', 'fourchette']
           && request.resource.data.keys().hasOnly(['data', 'games', 'wins', 'at'])
           && request.resource.data.data is string && request.resource.data.data.size() <= 200000
           && request.resource.data.games is int && request.resource.data.wins is int;
@@ -1130,6 +1131,81 @@ service cloud.firestore {
           && request.auth.uid in room().order
           && request.resource.data.kind in ['dare', 'truth'];
         allow delete: if isHost();
+      }
+    }
+
+    /* ===================== Fourchette ===================== */
+    match /fcRooms/{code} {
+      function room() { return get(/databases/$(database)/documents/fcRooms/$(code)).data; }
+      function isHost() { return signedIn() && room().hostUid == request.auth.uid; }
+      function isPlayer() { return signedIn() && exists(/databases/$(database)/documents/fcRooms/$(code)/players/$(request.auth.uid)); }
+      // Le modo a quitté la partie, ou son téléphone ne donne plus signe de vie depuis 50 secondes.
+      function hostGone(h) {
+        let p = /databases/$(database)/documents/fcRooms/$(code)/players/$(h);
+        return !exists(p) || !('seen' in get(p).data) || get(p).data.seen < request.time - duration.value(50, 's');
+      }
+      // L'auteur d'une question maison ne peut pas répondre à sa propre question.
+      function authorOfCurrent() {
+        return room().deck.size() >= room().round && room().deck[room().round - 1].get('by', '') == request.auth.uid;
+      }
+
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.matches('^[A-Z0-9]{4}$')
+        && request.resource.data.hostUid == request.auth.uid;
+      // Seul le modo règle, lance, révèle et fait avancer la partie ; il peut passer son rôle à un joueur.
+      // Si le modo a disparu, un joueur peut prendre sa place (et rien d'autre dans la même écriture).
+      allow update: if signedIn() && (
+        (resource.data.hostUid == request.auth.uid
+          && (request.resource.data.hostUid == resource.data.hostUid
+            || exists(/databases/$(database)/documents/fcRooms/$(code)/players/$(request.resource.data.hostUid))))
+        || (isPlayer()
+          && request.resource.data.hostUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostUid', 'touchedAt'])
+          && hostGone(resource.data.hostUid)));
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.nick is string
+          && request.resource.data.nick.size() >= 1 && request.resource.data.nick.size() <= 18
+          && request.resource.data.color is string && request.resource.data.color.size() <= 9
+          && (request.resource.data.get('mod', false) == false || room().hostUid == request.auth.uid);
+        allow delete: if signedIn() && (request.auth.uid == uid || isHost());
+      }
+
+      // Une fourchette (lo ≤ hi, nombres positifs) : chacun la sienne, à la question en cours, tant que la réponse n'est pas tombée.
+      match /guesses/{gid} {
+        allow read: if signedIn();
+        allow create, update: if isPlayer()
+          && request.resource.data.keys().hasOnly(['gameId', 'round', 'uid', 'lo', 'hi', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && gid == request.resource.data.gameId + '_' + string(request.resource.data.round) + '_' + request.auth.uid
+          && room().phase == 'play'
+          && request.resource.data.gameId == room().gameId
+          && request.resource.data.round == room().round
+          && room().revealed != room().round
+          && !authorOfCurrent()
+          && request.resource.data.lo is number && request.resource.data.hi is number
+          && request.resource.data.lo >= 0
+          && request.resource.data.hi >= request.resource.data.lo
+          && request.resource.data.hi <= 1000000000000000;
+        allow delete: if isHost();
+      }
+
+      // Questions maison : une question, sa réponse (un nombre) et son unité.
+      match /custom/{qid} {
+        allow read: if signedIn();
+        allow create: if isPlayer()
+          && request.resource.data.keys().hasOnly(['text', 'a', 'u', 'by', 'at'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 3 && request.resource.data.text.size() <= 160
+          && request.resource.data.a is number && request.resource.data.a >= 0 && request.resource.data.a <= 1000000000000000
+          && request.resource.data.u is string && request.resource.data.u.size() <= 24;
+        allow delete: if signedIn() && (resource.data.by == request.auth.uid || isHost());
       }
     }
 
