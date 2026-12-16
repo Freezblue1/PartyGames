@@ -604,26 +604,13 @@ function installPanel() {
 function renderHome() {
   const invited = M.drafts.code && M.drafts.code.length === 4 && hashCode() === M.drafts.code;
   const nickField = `<input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="next" placeholder="Ton prénom ou surnom" aria-label="Ton prénom">`;
-  const joinForm = `<form class="stack" data-form="join-code">
-      <input id="code" class="codein" data-draft="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="CODE" aria-label="Code de la partie">
-      <button class="btn ${invited ? "primary big" : ""}" type="submit">Rejoindre la partie</button>
-    </form>`;
   const last = normCode(store.get("last"));
   return header(true) + errBox() + `<p class="tagline">Un mot secret. Un imposteur parmi vous. Trouvez-le avant qu'il ne vous trouve.</p>
   <section class="panel"><div class="label">Ton prénom</div>${nickField}</section>
-  ${last.length === 4 && !invited ? `<button class="btn big" data-act="rejoin" data-code="${esc(last)}">Revenir à la partie ${esc(last)}</button>` : ""}
-  ${invited
-    ? `<section class="panel"><div class="label">Tu es invité à la partie</div><div class="code">${esc(M.drafts.code)}</div>${joinForm}</section>
-       <div class="or">ou</div>
-       <button class="btn big" data-act="create">Créer ma propre partie</button>`
-    : `<button class="btn primary big" data-act="create">Créer une partie</button>
-       <p class="hint">Tu seras le modo : tu règles la partie, tu révèles les votes et tu passes à la suite.</p>
-       <div class="or">ou</div>
-       <section class="panel"><div class="label">Rejoindre avec un code</div>${joinForm}</section>`}
+  ${Soiree.homeMenu({ invited, code: M.drafts.code, rejoin: last.length === 4 ? last : "", modHint: "tu règles la partie, tu révèles les votes et tu passes à la suite", local: "Jouer à plusieurs sur ce téléphone", localHint: "Chacun découvre son mot en secret à son tour, puis passe le téléphone." })}
   ${profilePanel()}
   ${installPanel()}
-  ${rulesBox()}
-  <p class="foot"><button class="link" data-act="go-local">Jouer à plusieurs sur un seul téléphone</button></p>`;
+  ${rulesBox()}`;
 }
 
 /* ---------- screens: room ---------- */
@@ -700,7 +687,7 @@ function renderRoom() {
       <p class="lead">${r.phase === "play" ? "Une partie est en cours. Entre ton prénom : tu joueras à la suivante." : "Entre ton prénom pour t'asseoir à la table."}</p>
       <form class="row" data-form="join-room"><input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="go" placeholder="Ton prénom ou surnom" aria-label="Ton prénom"><button class="btn primary" type="submit">Rejoindre</button></form>
     </section>${playersPanel(players, false)}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+    ${Soiree.navHome()}`;
   }
   const top = errBox() + modoGonePanel();
   if (r.phase === "play") return header(false, badge) + top + playScreen(r, mod);
@@ -719,25 +706,25 @@ function modoGonePanel() {
   </section>`;
 }
 function lobbyScreen(r, players, mod) {
+  const host = M.players.find(p => p.id === r.hostUid)?.nick || "";
   const scores = scoresPanel(players.map(p => p.id), r.scores, pInfo);
   if (!mod) {
-    return `${invitePanel()}${playersPanel(players, false)}
+    return `${Soiree.lobbyStatus({ mod: false, code: M.code, host, n: players.length, min: 3 })}${playersPanel(players, false)}
     <section class="panel"><div class="label">Réglages de la partie</div>${settingsSummary(r, players.length)}</section>
-    ${waitMod("Le modo prépare la partie")}
     ${customPanel(false)}
     ${scores}${rulesBox()}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button> · <button class="link" data-act="leave">Quitter la partie</button></p>`;
+    ${Soiree.inviteMini(M.code)}${Soiree.navLobby(false, M.code)}`;
   }
   const packs = r.packs || [], customs = okCustoms();
   const can = players.length >= 3 && pairPool(packs, customs).length > 0;
-  return `${invitePanel()}${playersPanel(players, true)}
+  return `${Soiree.lobbyStatus({ mod: true, code: M.code, host, n: players.length, min: 3, why: players.length < 3 ? "Il faut au moins trois joueurs." : !can ? "Choisis au moins un paquet de mots (plus bas)." : "", start: "Distribuer les mots" })}${invitePanel()}${playersPanel(players, true)}
   ${settingsPanel({ n: players.length, packs, nUc: r.nUc, white: r.white, oral: r.oral, gages: r.gages, gageLvl: r.gageLvl, groupCount: customs.length,
     acts: { pack: "pack", minus: "uc-minus", plus: "uc-plus", white: "white", oral: "oral", gages: "gages", gageLvl: "gage-lvl" } })}
   ${customPanel(true)}
   <button class="btn primary big" data-act="start" ${can ? "" : "disabled"}>Distribuer les mots</button>
   ${players.length < 3 ? `<p class="hint">Il faut au moins trois joueurs.</p>` : ""}
   ${scores}${rulesBox()}
-  <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+  ${Soiree.navLobby(true, M.code)}`;
 }
 const cluesFor = round => Object.fromEntries(M.clues.filter(c => c.round === round).map(c => [c.uid, cleanText(c.text, 30)]));
 function effStep(r, seq, cl) {

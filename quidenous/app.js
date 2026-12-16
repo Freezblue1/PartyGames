@@ -643,24 +643,12 @@ function installPanel() {
 function renderHome() {
   const invited = M.drafts.code && M.drafts.code.length === 4 && hashCode() === M.drafts.code;
   const nickField = `<input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="next" placeholder="Ton prénom ou surnom" aria-label="Ton prénom">`;
-  const joinForm = `<form class="stack" data-form="join-code">
-      <input id="code" class="codein" data-draft="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="CODE" aria-label="Code de la partie">
-      <button class="btn ${invited ? "primary big" : ""}" type="submit">Rejoindre la partie</button>
-    </form>`;
   return header(true) + errBox() + `<section class="panel">
     <div class="label">Ton prénom</div>${nickField}
   </section>
-  ${invited
-    ? `<section class="panel"><div class="label">Tu es invité à la partie</div><div class="code">${esc(M.drafts.code)}</div>${joinForm}</section>
-       <div class="or">ou</div>
-       <button class="btn big" data-act="create">Créer ma propre partie</button>`
-    : `<button class="btn primary big" data-act="create">Créer une partie</button>
-       <p class="hint">Tu seras le modo : tu règles la partie, tu révèles les votes et tu passes à la suite.</p>
-       <div class="or">ou</div>
-       <section class="panel"><div class="label">Rejoindre avec un code</div>${joinForm}</section>`}
+  ${Soiree.homeMenu({ invited, code: M.drafts.code, modHint: "tu règles la partie, tu révèles les votes et tu passes à la suite", local: "Jouer à plusieurs sur ce téléphone", localHint: "Chacun vote en secret à son tour, puis passe le téléphone." })}
   ${profilePanel()}
-  ${installPanel()}
-  <p class="foot"><button class="link" data-act="go-local">Jouer à plusieurs sur un seul téléphone</button></p>`;
+  ${installPanel()}`;
 }
 
 /* ---------- screens: room ---------- */
@@ -739,7 +727,7 @@ function renderRoom() {
       <p class="lead">${r.phase === "play" ? "Une partie est en cours. Entre ton prénom pour la rejoindre." : "Entre ton prénom pour t'asseoir à la table."}</p>
       <form class="row" data-form="join-room"><input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="go" placeholder="Ton prénom ou surnom" aria-label="Ton prénom"><button class="btn primary" type="submit">Rejoindre</button></form>
     </section>${playersPanel(players, false)}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+    ${Soiree.navHome()}`;
   }
   const top = errBox() + alerts();
   if (r.phase === "play") return header(false, badge) + top + playScreen(r, players, mod);
@@ -747,6 +735,7 @@ function renderRoom() {
   return header(true, badge) + top + lobbyScreen(r, players, mod);
 }
 function lobbyScreen(r, players, mod) {
+  const host = M.players.find(p => p.id === r.hostUid)?.nick || "";
   const level = clampLevel(r.level), themes = r.themes || [], count = r.count ?? 20, maison = !!r.maison;
   const usable = usableCustoms(r).map(c => c.text);
   const n = dealSize(level, themes, maison, usable, count);
@@ -756,20 +745,19 @@ function lobbyScreen(r, players, mod) {
     approveAct: mod ? "approve-custom" : null
   });
   if (!mod) {
-    return `${invitePanel()}${playersPanel(players, false)}
+    return `${Soiree.lobbyStatus({ mod: false, code: M.code, host, n: players.length, min: 2 })}${playersPanel(players, false)}
     <section class="panel"><div class="label">Réglages de la partie</div>${settingsSummary(r, usable.length)}</section>
-    ${waitMod("Le modo prépare la partie")}
     ${custom}
-    <p class="foot"><button class="link" data-act="leave">Quitter la partie</button></p>`;
+    ${Soiree.inviteMini(M.code)}${Soiree.navLobby(false, M.code)}`;
   }
   const can = players.length >= 2 && n > 0;
-  return `${invitePanel()}${playersPanel(players, true)}
+  return `${Soiree.lobbyStatus({ mod: true, code: M.code, host, n: players.length, min: 2, why: players.length < 2 ? "Il faut au moins deux joueurs." : !n ? "Aucune question avec ces réglages : change le niveau ou les thèmes." : "", start: "Lancer la partie" })}${invitePanel()}${playersPanel(players, true)}
   ${settingsPanel({ level, themes, count, maison, approve: r.approve, gages: r.gages, defense: r.defense, apero: r.apero, voteTimer: r.voteTimer, customs: usable,
     acts: { level: "level", theme: "theme", count: "count", maison: "maison", approve: "approve", gages: "gages", defense: "defense", apero: "apero", timer: "timer" } })}
   ${custom}
   <button class="btn primary big" data-act="start" ${can ? "" : "disabled"}>Lancer la partie · ${plural(n, "question")}</button>
   ${players.length < 2 ? `<p class="hint">Il faut au moins deux joueurs.</p>` : ""}
-  <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+  ${Soiree.navLobby(true, M.code)}`;
 }
 function roundView(r, players) {
   const round = r.round || 1, deck = r.deck || [];

@@ -906,26 +906,14 @@ function installPanel() {
 function renderHome() {
   const invited = M.drafts.code && M.drafts.code.length === 4 && hashCode() === M.drafts.code;
   const nickField = `<input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="next" placeholder="Ton prénom ou surnom" aria-label="Ton prénom">`;
-  const joinForm = `<form class="stack" data-form="join-code">
-      <input id="code" class="codein" data-draft="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="CODE" aria-label="Code de la partie">
-      <button class="btn ${invited ? "primary big" : ""}" type="submit">Rejoindre la partie</button>
-    </form>`;
   return header(true) + `<p class="tagline">Un post-it sur le front : tout le monde sait qui tu es… sauf toi. Pose les bonnes questions !</p>
   <div class="hero" aria-hidden="true">${postit({ name: "Napoléon" }, { cls: "h1", plain: true })}${postit(null, { hidden: true, cls: "h2" })}${postit({ name: "Pikachu" }, { cls: "h3", plain: true })}</div>` + errBox() + `<section class="panel">
     <div class="label">Ton prénom</div>${nickField}
   </section>
-  ${invited
-    ? `<section class="panel"><div class="label">Tu es invité à la partie</div><div class="code">${esc(M.drafts.code)}</div>${joinForm}</section>
-       <div class="or">ou</div>
-       <button class="btn big" data-act="create">Créer ma propre partie</button>`
-    : `<button class="btn primary big" data-act="create">Créer une partie</button>
-       <p class="hint on-ground">Tu seras le modo : tu règles la partie et tu la lances.</p>
-       <div class="or">ou</div>
-       <section class="panel"><div class="label">Rejoindre avec un code</div>${joinForm}</section>`}
+  ${Soiree.homeMenu({ invited, code: M.drafts.code, modHint: "tu règles la partie et tu la lances", local: "Jouer sur ce téléphone (sur le front)", localHint: "Celui qui devine pose le téléphone sur son front : les autres voient le perso." })}
   ${rulesBox()}
   ${profilePanel()}
-  ${installPanel()}
-  <p class="foot"><button class="link" data-act="go-local">Jouer sur un seul téléphone (sur le front)</button></p>`;
+  ${installPanel()}`;
 }
 
 /* ---------- screens: room ---------- */
@@ -996,7 +984,7 @@ function renderRoom() {
       <p class="lead">${r.phase === "play" ? "Une partie est en cours. Entre ton prénom : tu la regardes, et tu joues à la suivante." : "Entre ton prénom pour rejoindre la partie."}</p>
       <form class="row" data-form="join-room"><input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="go" placeholder="Ton prénom ou surnom" aria-label="Ton prénom"><button class="btn primary" type="submit">Rejoindre</button></form>
     </section>${playersPanel(players, false)}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+    ${Soiree.navHome()}`;
   }
   const top = errBox() + alerts();
   const back = `<p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
@@ -1005,6 +993,7 @@ function renderRoom() {
   return header(true, badge) + top + lobbyScreen(r, players, mod);
 }
 function lobbyScreen(r, players, mod) {
+  const host = M.players.find(p => p.id === r.hostUid)?.nick || "";
   const pending = c => r.approve && !c.ok && c.by !== r.hostUid;
   const common = { delAct: "del-custom", canDel: c => mod || c.by === M.me, pending, approveAct: mod ? "approve-custom" : null };
   const persos = r.pick !== "friends" && r.persos ? customBlock(M.customs.filter(c => c.kind === "who"), { ...common, title: "Persos maison", kinds: PERSO_KINDS, form: "perso", max: 60, photo: true,
@@ -1014,20 +1003,19 @@ function lobbyScreen(r, players, mod) {
     empty: mod ? "Ajoutez vos propres gages et vérités, rien que pour ce groupe. Les autres joueurs peuvent en proposer aussi."
       : "Propose tes propres gages. Personne ne les voit à part toi et le modo : ils tomberont peut-être sur le perdant." }) : "";
   if (!mod) {
-    return `${invitePanel()}${playersPanel(players, false)}
+    return `${Soiree.lobbyStatus({ mod: false, code: M.code, host, n: players.length, min: MIN_PLAYERS })}${playersPanel(players, false)}
     <section class="panel"><div class="label">Réglages de la partie</div>${settingsSummary(r)}</section>
-    ${waitMod("Le modo prépare la partie")}
     ${persos}${gages}${rulesBox()}
-    <p class="foot"><button class="link" data-act="leave">Quitter la partie</button> · <button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+    ${Soiree.inviteMini(M.code)}${Soiree.navLobby(false, M.code)}`;
   }
   const why = players.length < MIN_PLAYERS ? `Il faut au moins ${MIN_PLAYERS} joueurs.` : "";
-  return `${invitePanel()}${playersPanel(players, true)}
+  return `${Soiree.lobbyStatus({ mod: true, code: M.code, host, n: players.length, min: MIN_PLAYERS, why: why, start: "Coller les post-it" })}${invitePanel()}${playersPanel(players, true)}
   ${settingsPanel({ themes: r.themes, pick: r.pick, persos: r.persos, oral: r.oral, replay: r.replay, fin: r.fin, timer: r.timer, gages: r.gages, gageLvl: r.gageLvl, maison: r.maison, approve: r.approve, apero: r.apero,
     acts: { theme: "theme", pick: "pick-mode", persos: "persos", oral: "oral", replay: "replay", fin: "fin", timer: "timer", gages: "gages", gageLvl: "gage-lvl", maison: "maison", approve: "approve", apero: "apero" } })}
   ${persos}${gages}
   <button class="btn primary big" data-act="start" ${why ? "disabled" : ""}>Coller les post-it</button>
   ${why ? `<p class="hint on-ground">${esc(why)}</p>` : players.length > MAX_PLAYERS ? `<p class="hint on-ground">Seuls les ${MAX_PLAYERS} premiers arrivés jouent cette partie.</p>` : ""}
-  <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+  ${Soiree.navLobby(true, M.code)}`;
 }
 /* « Players choose »: each one writes, in secret, the post-it of the player they were given. */
 function pickScreen(r, mod) {

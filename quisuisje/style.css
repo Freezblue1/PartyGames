@@ -338,3 +338,6 @@ body.tv .qa li{font-size:20px}
 @media (min-width:900px){.tvgrid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
 
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* a long name plus the room badge: the badge goes under the name instead of pushing the page wider */
+.top{flex-wrap:wrap}

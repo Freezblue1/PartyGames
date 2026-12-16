@@ -983,21 +983,10 @@ function renderFatal() {
 function renderHome() {
   const invited = M.drafts.code && M.drafts.code.length === 4 && hashCode() === M.drafts.code;
   const nickField = `<input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="next" placeholder="Ton prénom ou surnom" aria-label="Ton prénom">`;
-  const joinForm = `<form class="stack" data-form="join-code">
-      <input id="code" class="codein" data-draft="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="CODE" aria-label="Code de la partie">
-      <button class="btn ${invited ? "primary big" : ""}" type="submit">Rejoindre la partie</button>
-    </form>`;
   const last = normCode(store.get("last"));
   return header(true) + errBox() + `<p class="tagline">La nuit tombe sur le village. Parmi vous se cachent des loups… Chacun joue sur son téléphone, l'appli fait le meneur.</p>
   <section class="panel"><div class="label">Ton prénom</div>${nickField}</section>
-  ${last.length === 4 && !invited ? `<button class="btn big" data-act="rejoin" data-code="${esc(last)}">Revenir à la partie ${esc(last)}</button>` : ""}
-  ${invited
-    ? `<section class="panel"><div class="label">Tu es invité à la partie</div><div class="code">${esc(M.drafts.code)}</div>${joinForm}</section>
-       <div class="or">ou</div><button class="btn big" data-act="create">Créer ma propre partie</button>`
-    : `<button class="btn primary big" data-act="create">Créer une partie</button>
-       <p class="hint">Tu seras le modo : tu choisis les cartes et tu fais avancer les jours.</p>
-       <div class="or">ou</div>
-       <section class="panel"><div class="label">Rejoindre avec un code</div>${joinForm}</section>`}
+  ${Soiree.homeMenu({ invited, code: M.drafts.code, rejoin: last.length === 4 ? last : "", modHint: "tu choisis les cartes et tu fais avancer les jours" })}
   <button class="btn big" data-act="cards">🃏 Découvrir les cartes</button>
   ${profilePanel()}
   ${installPanel()}
@@ -1100,7 +1089,7 @@ function renderRoom() {
       <p class="lead">${r.phase === "play" ? "Une partie est en cours. Entre ton prénom : tu joueras à la suivante." : "Entre ton prénom pour entrer au village."}</p>
       <form class="row" data-form="join-room"><input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="go" placeholder="Ton prénom ou surnom" aria-label="Ton prénom"><button class="btn primary" type="submit">Rejoindre</button></form>
     </section>${playersPanel(players, false)}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+    ${Soiree.navHome()}`;
   }
   if (r.phase === "play") return header(false, badge) + errBox() + playScreen(r, mod);
   if (r.phase === "end") return header(true, badge) + errBox() + endScreen(r, players, mod);
@@ -1113,24 +1102,24 @@ function picksHtml(ids, c) {
     return `<div class="pick ${on ? "on" : ""}"><button class="pk" data-act="spec" data-id="${id}" aria-pressed="${on}"><span class="ic">${R.icon}</span><span class="mn">${R.name}</span></button><button class="info" data-act="card" data-id="${id}" aria-label="Pouvoir : ${R.name}">?</button></div>`; }).join("")}</div>`;
 }
 function lobbyScreen(r, players, mod) {
+  const host = M.players.find(p => p.id === r.hostUid)?.nick || "";
   const s = r.settings || {}, nid = narrId(), n = players.filter(p => p.id !== nid).length, c = compOf(s, n);
   const scores = scoresPanel(players.map(p => p.id), r.scores);
   const themes = gageThemes(s);
   const opts = `${s.mayor ? "Élection d'un Capitaine" : "Sans Capitaine"} · ${s.timer ? "débat de " + mmss(s.timer) : "débat sans chrono"} · ${s.gages ? `gages et vérités (${GAGE_THEMES.filter(t => themes.includes(t.id)).map(t => t.name).join(", ")})` : "sans gages"}`;
   const narrLine = nid ? (nid === M.me ? "C'est toi le meneur : tu ne reçois pas de carte, tu vois les coulisses et tu racontes l'histoire." : `Le meneur sera ${pInfo(nid).nick} : il ne joue pas.`) : "Pas de meneur : l'appli s'en charge, tout le monde joue.";
   if (!mod) {
-    return `${invitePanel()}${playersPanel(players, false)}
+    return `${Soiree.lobbyStatus({ mod: false, code: M.code, host, n: n, min: MIN_PLAYERS })}${playersPanel(players, false)}
     <section class="panel"><div class="label">Les cartes en jeu</div>${n >= MIN_PLAYERS && c.ok ? deckView(compCounts(c), { mayor: s.mayor }) + thiefNote(c) : `<p class="hint left">Il faut au moins ${MIN_PLAYERS} joueurs${nid ? " (sans compter le meneur)" : ""}.</p>`}
       <p class="hint left">${esc(opts)}. Touche une carte pour lire son pouvoir.</p></section>
     <section class="panel"><div class="label">Le meneur</div><p class="lead">${esc(narrLine)}</p><p class="hint left">Seul le modo choisit le meneur.</p></section>
-    ${waitMod("Le modo prépare la partie", true)}
     ${customPanel(false)}
     ${statsPanel(r)}
     ${scores}${rulesBox()}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button> · <button class="link" data-act="leave">Quitter la partie</button></p>`;
+    ${Soiree.inviteMini(M.code)}${Soiree.navLobby(false, M.code)}`;
   }
   const canStart = n >= MIN_PLAYERS && c.ok;
-  return `${invitePanel()}${playersPanel(players, true)}
+  return `${Soiree.lobbyStatus({ mod: true, code: M.code, host, n: n, min: MIN_PLAYERS, why: n < MIN_PLAYERS ? `Il faut au moins ${MIN_PLAYERS} joueurs${nid ? " (sans compter le meneur)" : ""}.` : !c.ok ? "La composition des cartes est à corriger (plus bas)." : "", start: "Distribuer les cartes" })}${invitePanel()}${playersPanel(players, true)}
   <section class="panel"><div class="label">Qui est le meneur ?</div>
     <div class="narr">
       <button class="opt" data-act="narrator" data-id="" aria-pressed="${!nid}"><span class="ic">📱</span><span>L'appli<small>tout le monde joue</small></span></button>
@@ -1164,7 +1153,7 @@ function lobbyScreen(r, players, mod) {
   <button class="btn primary big" data-act="start" ${canStart ? "" : "disabled"}>Distribuer les cartes</button>
   ${n < MIN_PLAYERS ? `<p class="hint">Il faut au moins ${MIN_PLAYERS} joueurs${nid ? " (sans compter le meneur)" : ""}.</p>` : n < OFFICIAL_MIN ? `<p class="hint">La règle officielle se joue de ${OFFICIAL_MIN} à 18 joueurs : à moins, la partie est plus courte.</p>` : ""}
   ${scores}${rulesBox()}
-  <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+  ${Soiree.navLobby(true, M.code)}`;
 }
 
 // Private notes under one's own card.

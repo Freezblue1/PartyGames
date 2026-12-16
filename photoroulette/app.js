@@ -653,21 +653,10 @@ function renderFatal() {
 function renderHome() {
   const invited = M.drafts.code && M.drafts.code.length === 4 && hashCode() === M.drafts.code;
   const nickField = `<input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="next" placeholder="Ton prénom ou surnom" aria-label="Ton prénom">`;
-  const joinForm = `<form class="stack" data-form="join-code">
-      <input id="code" class="codein" data-draft="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="CODE" aria-label="Code de la partie">
-      <button class="btn ${invited ? "primary big" : ""}" type="submit">Rejoindre la partie</button>
-    </form>`;
   return header(true) + `<p class="tagline">Une photo sortie de vos galeries. À qui est-elle&nbsp;?</p>` + errBox() + `<section class="panel">
     <div class="label">Ton prénom</div>${nickField}
   </section>
-  ${invited
-    ? `<section class="panel"><div class="label">Tu es invité à la partie</div><div class="code">${esc(M.drafts.code)}</div>${joinForm}</section>
-       <div class="or">ou</div>
-       <button class="btn big" data-act="create">Créer ma propre partie</button>`
-    : `<button class="btn primary big" data-act="create">Créer une partie</button>
-       <p class="hint">Tu seras le modo : tu règles la partie et tu passes d'une photo à l'autre.</p>
-       <div class="or">ou</div>
-       <section class="panel"><div class="label">Rejoindre avec un code</div>${joinForm}</section>`}
+  ${Soiree.homeMenu({ invited, code: M.drafts.code, modHint: "tu règles la partie et tu passes d'une photo à l'autre" })}
   ${profilePanel()}
   ${rulesBlock()}`;
 }
@@ -801,30 +790,31 @@ function renderRoom() {
       <p class="lead">${r.phase === "play" ? "Une partie est en cours. Entre ton prénom pour deviner avec les autres." : "Entre ton prénom pour rejoindre la partie."}</p>
       <form class="row" data-form="join-room"><input id="nick" data-draft="nick" type="text" maxlength="18" autocomplete="nickname" enterkeyhint="go" placeholder="Ton prénom ou surnom" aria-label="Ton prénom"><button class="btn primary" type="submit">Rejoindre</button></form>
     </section>${playersPanel(r, false, r.phase === "lobby")}
-    <p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
+    ${Soiree.navHome()}`;
   }
   if (r.phase === "play") return header(false, badge) + errBox() + playScreen(r, mod);
   if (r.phase === "end") return header(true, badge) + errBox() + endScreen(r, mod);
   return header(true, badge) + errBox() + lobbyScreen(r, mod);
 }
 function lobbyScreen(r, mod) {
+  const host = M.players.find(p => p.id === r.hostUid)?.nick || "";
   const g = r.gameId, per = clampPer(r.perPlayer);
   const ready = M.players.filter(p => p.pg === g && p.photos > 0);
   const total = ready.reduce((s, p) => s + Math.min(+p.photos || 0, per), 0);
   const missing = M.players.filter(p => !(p.pg === g && p.photos >= per));
   const can = ready.length >= MIN_PLAYERS;
-  let h = invitePanel() + playersPanel(r, mod, true) + minePanel(r);
+  let h = Soiree.lobbyStatus({ mod, code: M.code, host, n: M.players.length, min: MIN_PLAYERS,
+    why: can ? "" : `Il faut au moins ${MIN_PLAYERS} joueurs avec des photos.`, start: "Lancer la partie" })
+    + (mod ? invitePanel() : "") + playersPanel(r, mod, true) + minePanel(r);
   if (mod) {
     h += settingsPanel(r) + `<button class="btn primary big" data-act="start" ${can ? "" : "disabled"}>Lancer la partie · ${plural(total, "photo")}</button>`;
     if (!can) h += `<p class="hint">Il faut au moins ${MIN_PLAYERS} joueurs avec des photos.</p>`;
     else if (missing.length) h += `<p class="hint">Photos pas encore prêtes : ${esc(names(missing))}. Sans photos, on peut deviner, mais on n'est pas dans le jeu des réponses.</p>`;
-    h += `<p class="foot"><button class="link" data-act="exit">Retour à l'accueil</button></p>`;
   } else {
     h += `<section class="panel"><div class="label">Réglages de la partie</div>${settingsSummary(r)}</section>
-      ${waitMod("Le modo lance quand tout le monde est prêt")}
-      <p class="foot"><button class="link" data-act="leave">Quitter la partie</button></p>`;
+      ${Soiree.inviteMini(M.code)}`;
   }
-  return h + rulesBlock();
+  return h + rulesBlock() + Soiree.navLobby(mod, M.code);
 }
 function voteGrid(players, selected, disabled) {
   return `<div class="grid">${players.map(p =>

@@ -24,7 +24,7 @@ Chaque dossier a son propre `LISEZMOI.md` qui explique le jeu (fichiers, déroul
 | Fichier | Rôle |
 |---|---|
 | `index.html`, `style.css` | La page d'accueil |
-| `soiree.js`, `soiree.css` | Commun à l'accueil et aux 10 jeux : fenêtre « Mon compte » (profil, stats, sauvegardes, admin), groupes, sauvegarde et partage des parties, lecteur « Revoir » |
+| `soiree.js`, `soiree.css` | Commun à l'accueil et aux 10 jeux : fenêtre « Mon compte » (profil, stats, sauvegardes, admin), groupes, sauvegarde et partage des parties, lecteur « Revoir », et les écrans communs des jeux (menu de l'accueil, salle d'attente, boutons pour sortir) |
 | `config.js` | La config Firebase utilisée par `soiree.js` (la même que celle des jeux) |
 | `netlify/functions/compte.mjs`, `netlify/lib/comptes.mjs` | Le serveur des comptes (fonction Netlify, aucune dépendance à installer) |
 | `netlify/functions/menage.mjs` | Tâche de chaque nuit (fonction planifiée Netlify) : ferme les groupes inactifs depuis 3 jours, efface les parties sans action depuis 24 h (avec leurs joueurs, votes, photos…) et les vieux rapports de plantage |

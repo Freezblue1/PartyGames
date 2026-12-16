@@ -6,6 +6,8 @@
 //   - les sauvegardes (partie entière ou résultat), leur partage par lien et le lecteur « Revoir » :
 //     chaque jeu raconte sa partie coup par coup (son « journal »), le lecteur la reconstruit
 //   - les succès (calculés à partir des stats), les réactions dans les salons d'attente
+//   - les écrans communs des jeux : le menu de l'accueil (créer, rejoindre, un seul téléphone), la carte
+//     « où en est-on » en haut de la salle d'attente, et les boutons pour sortir (homeMenu, lobbyStatus, navLobby)
 //   - les rapports de plantage envoyés à l'admin, et l'espace admin
 // Les jeux l'importent (import * as Soiree from "../soiree.js") ; l'accueil appelle mountHub().
 import { firebaseConfig } from "./config.js";
@@ -886,6 +888,78 @@ function decorate(M) {
   }
   app?.querySelectorAll('[data-act="rename-open"]').forEach(b => { b.hidden = true; });
 }
+
+/* ---------- shared screens: the game's home menu, the waiting room's status card, the way out ----------
+   Same layout in every game, built with the game's own classes (panel, btn…) so it keeps the game's look.
+   The buttons carry the game's own data-act / data-form names (create, join-code, go-local, rejoin, start, exit, leave…). */
+const codeInput = code => `<input id="code" class="codein" data-draft="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" enterkeyhint="go" placeholder="CODE" aria-label="Code de la partie"${code ? ` value="${esc(code)}"` : ""}>`;
+const choiceHead = (ico, title, sub) => `<div class="so-ch-head"><span class="so-ch-ico" aria-hidden="true">${ico}</span><span class="so-ch-txt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></div>`;
+/* The game's home: create, join, come back, or play on one phone. o: { invited, code, rejoin, modHint, local, localHint } */
+export function homeMenu(o = {}) {
+  const join = (big, label) => `<form class="so-joinrow ${big ? "so-joinbig" : ""}" data-form="join-code">${codeInput(o.invited ? o.code : "")}
+      <button class="btn ${big ? "primary big" : "primary"}" type="submit">${label}</button></form>`;
+  const create = (main) => `<section class="panel so-choice">
+      ${choiceHead("✨", main ? "Créer une partie" : "Ou crée ta propre partie", `Tu seras le modo : ${o.modHint || "tu règles la partie et tu la lances"}. Tu reçois un code à donner aux autres.`)}
+      <button class="btn ${main ? "primary big" : "big"}" data-act="create">Créer une partie</button></section>`;
+  const local = o.local ? `<section class="panel so-choice so-local">
+      ${choiceHead("📱", "Un seul téléphone pour tout le monde", o.localHint || "Pas besoin que chacun ait le jeu : on se passe ce téléphone à tour de rôle.")}
+      <button class="btn big" data-act="go-local">${o.local}</button></section>` : "";
+  const rejoin = o.rejoin && !o.invited ? `<button class="btn big so-rejoin" data-act="rejoin" data-code="${esc(o.rejoin)}">↩ Revenir à la partie ${esc(o.rejoin)}</button>` : "";
+  if (o.invited) {
+    return `<section class="panel so-choice so-invited">
+        ${choiceHead("📩", `Tu es invité à la partie <span class="so-inl-code">${esc(o.code)}</span>`, "Un clic et tu es dans la salle d'attente, avec les autres.")}
+        ${join(true, `Rejoindre la partie ${esc(o.code)}`)}</section>
+      ${create(false)}${local}`;
+  }
+  return `${rejoin}<div class="so-choices">
+    ${create(true)}
+    <section class="panel so-choice">
+      ${choiceHead("🔑", "Rejoindre une partie", "Tape le code à 4 caractères que le modo t'a donné.")}
+      ${join(false, "Rejoindre")}</section>
+    ${local}</div>`;
+}
+/* The top of the waiting room: where you are, who launches, what's missing.
+   o: { mod, code, host (modo's name), n (players), min, why (what blocks the start, "" when ready), start (the start button's words) } */
+export function lobbyStatus(o) {
+  const n = o.n || 0, min = o.min || 2, enough = n >= min;
+  const count = `<span class="so-chipline"><b>${n}</b> joueur${n > 1 ? "s" : ""} dans la partie</span>`;
+  if (!o.mod) {
+    return `<section class="panel so-status" aria-live="polite">
+      <div class="so-st-top"><span class="so-pulse" aria-hidden="true"></span><b>En attente du modo</b></div>
+      <p class="so-st-lead">Tu es bien dans la partie <span class="so-inl-code">${esc(o.code)}</span>.
+        ${o.host ? `<b>${esc(o.host)}</b>, le modo,` : "Le modo"} choisit les réglages et lance quand tout le monde est là. Ton écran changera tout seul.</p>
+      <div class="so-st-meta">${count}${enough ? "" : `<span class="so-chipline so-warn">il en faut au moins ${min}</span>`}</div>
+    </section>`;
+  }
+  const ready = !o.why;
+  return `<section class="panel so-status so-status-mod">
+    <div class="so-st-top"><span aria-hidden="true">👑</span><b>Tu es le modo de la partie <span class="so-inl-code">${esc(o.code)}</span></b></div>
+    <ol class="so-steps">
+      <li class="${enough ? "so-done" : ""}"><b>Fais venir les joueurs</b><small>${n} dans la partie${enough ? "" : ` · encore ${min - n} au minimum`} · donne-leur le code ci-dessous</small></li>
+      <li><b>Choisis les réglages</b><small>Plus bas. Les autres les voient en direct.</small></li>
+      <li class="${ready ? "so-done" : ""}"><b>Lance la partie</b><small>${ready ? `Tout est prêt : le bouton « ${esc(o.start || "Lancer la partie")} » est tout en bas.` : esc(o.why)}</small></li>
+    </ol>
+  </section>`;
+}
+/* "Invite someone else", folded, for players who are not the modo. */
+export function inviteMini(code) {
+  return `<details class="panel so-invite"><summary><span>➕ Inviter quelqu'un d'autre</span><span class="so-inl-code">${esc(code)}</span></summary>
+    <p class="hint left">Donne-lui le code <b>${esc(code)}</b>, ou envoie-lui le lien de la partie.</p>
+    <div class="btns">${navigator.share ? `<button class="btn primary" data-act="share">Envoyer le lien</button>` : ""}<button class="btn" data-act="copy">Copier le lien</button></div>
+  </details>`;
+}
+/* The way out, as real buttons. items: [{ act, title, sub, danger }] — or the usual sets: navLobby(mod, code), navOut(). */
+export function navBox(items) {
+  return `<nav class="so-navbox" aria-label="Sortir">${items.map(i => `<button class="btn so-nav ${i.danger ? "so-nav-danger" : ""}" data-act="${i.act}"${i.data ? ` ${i.data}` : ""}>
+      <span class="so-nav-ico" aria-hidden="true">${i.ico || (i.danger ? "✕" : "←")}</span><span class="so-nav-txt"><b>${i.title}</b>${i.sub ? `<small>${i.sub}</small>` : ""}</span></button>`).join("")}</nav>`;
+}
+export function navLobby(mod, code) {
+  return navBox(mod
+    ? [{ act: "exit", title: "Retour à l'accueil du jeu", sub: `La partie reste ouverte : tu reviens avec le code ${esc(code)}.` }]
+    : [{ act: "exit", title: "Retour à l'accueil du jeu", sub: `Tu gardes ta place : retape le code ${esc(code)} pour revenir.` },
+       { act: "leave", title: "Quitter la partie", sub: "Tu libères ta place.", danger: true }]);
+}
+export const navHome = () => navBox([{ act: "exit", title: "Retour à l'accueil du jeu" }]);
 
 // Called by the game after every render (its render function is wrapped).
 export function frame(M, render) {
