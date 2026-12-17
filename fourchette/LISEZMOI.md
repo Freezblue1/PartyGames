@@ -19,7 +19,7 @@ Ben prend 83 points, Ana 17, Cléo 0.
 ## Réglages (le modo)
 
 - **Niveaux** : Facile, Moyen, Difficile, Expert, un ou plusieurs à la fois. Les questions faciles passent en premier.
-- **Thèmes** : Géo & voyages, Histoire, Sciences & nature, Corps humain, Sport, Cinéma, musique & jeux, Bouffe & boissons,
+- **Thèmes** : Calculs absurdes (combien de cure-dents pour faire le tour de la Terre…), Géo & voyages, Histoire, Sciences & nature, Corps humain, Sport, Cinéma, musique & jeux, Bouffe & boissons,
   Vie quotidienne (ou tous).
 - **Nombre de questions**, **chrono** (aucun, 30, 45 ou 60 s), **mode apéro** (ceux qui ratent boivent une gorgée).
 - **Questions maison** : chacun peut ajouter une question sur le groupe, avec sa réponse et son unité.
@@ -28,7 +28,7 @@ Ben prend 83 points, Ana 17, Cléo 0.
 La réponse tombe dès que tout le monde a donné sa fourchette (ou à la fin du chrono). On voit alors la fourchette de chacun
 sur une même ligne, avec la bonne réponse. La ligne passe en échelle logarithmique quand les fourchettes sont très différentes.
 
-On peut taper « 1665 », « 1 665 », « 2,5 M » (millions), « 10 k » (milliers) ou « 3 milliards ».
+On peut taper « 1665 », « 1 665 », « 2,5 M » (millions), « 10 k » (milliers), « 3 B » ou « 3 milliards ».
 Un mot après le nombre est une unité et il est ignoré : « 330 m » vaut 330.
 
 ## Fichiers
@@ -37,7 +37,7 @@ Un mot après le nombre est une unité et il est ignoré : « 330 m » vaut 330.
 |---|---|
 | `index.html` | La page |
 | `app.js` | Toute la logique du jeu |
-| `questions.js` | Les 190 questions : niveau, thème, question, réponse, unité, anecdote. À compléter librement |
+| `questions.js` | Les 241 questions (chiffres insolites, records idiots, calculs absurdes) : niveau, thème, question, réponse, unité, anecdote. À compléter librement |
 | `style.css` | Le style |
 | `config.js` | La config du projet Firebase |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | Ce qui permet d'installer le jeu comme une appli |

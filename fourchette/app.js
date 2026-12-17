@@ -13,7 +13,7 @@ const LEVELS = [
   { id: 4, name: "Expert", desc: "Même Wikipédia hésite" }
 ];
 const THEMES = [
-  { id: "geo", name: "Géo & voyages" }, { id: "histoire", name: "Histoire" }, { id: "sciences", name: "Sciences & nature" },
+  { id: "absurde", name: "Calculs absurdes" }, { id: "geo", name: "Géo & voyages" }, { id: "histoire", name: "Histoire" }, { id: "sciences", name: "Sciences & nature" },
   { id: "corps", name: "Corps humain" }, { id: "sport", name: "Sport" }, { id: "culture", name: "Cinéma, musique & jeux" },
   { id: "bouffe", name: "Bouffe & boissons" }, { id: "quotidien", name: "Vie quotidienne" }
 ];
@@ -55,15 +55,15 @@ const cleanLevels = l => { const out = [...new Set((Array.isArray(l) ? l : []).m
 // A year shows as is (1789); everything else with French thousands spaces (1 665).
 const fmt = (n, unit) => unit === "" ? String(n) : Number(n).toLocaleString("fr-FR");
 const withUnit = (n, unit) => fmt(n, unit) + (unit ? " " + unit : "");
-/* What a player types: "1665", "1 665", "1.665", "2,5 M", "10k", "3 milliards", "330 m". Always a whole number, never negative.
-   A capital M means million; any other word after the number is a unit and is ignored ("330 m" is 330). */
+/* What a player types: "1665", "1 665", "1.665", "2,5 M", "10k", "3 B", "3 milliards", "330 m". Always a whole number, never negative.
+   A capital M means million, B (either case) billion; any other word after the number is a unit and is ignored ("330 m" is 330). */
 function parseNum(raw) {
   const s = String(raw ?? "").trim().replace(/[\s  ']/g, "");
   const m = s.match(/^(\d[\d.,]*|[.,]\d+)(.*)$/);
   if (!m) return null;
   let num = m[1].replace(/[.,]$/, "");
   const rest = m[2], low = rest.toLowerCase();
-  const mult = /^(milliards?|mds?)$/.test(low) ? 1e9 : rest === "M" || /^(millions?|mio)$/.test(low) ? 1e6 : /^(k|mille)$/.test(low) ? 1e3 : 1;
+  const mult = /^(milliards?|mds?|b|bn)$/.test(low) ? 1e9 : rest === "M" || /^(millions?|mio)$/.test(low) ? 1e6 : /^(k|mille)$/.test(low) ? 1e3 : 1;
   if (/^\d{1,3}([.,]\d{3})+$/.test(num) && mult === 1) num = num.replace(/[.,]/g, "");
   num = num.replace(",", ".");
   if (!/^(\d+(\.\d+)?|\.\d+)$/.test(num)) return null;
@@ -501,7 +501,7 @@ function rangeForm(form, item, mine, submitLabel) {
       <label class="end"><span>et</span><input id="hi" data-draft="hi" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="max" aria-label="Au plus"><small id="hi-val" class="val">${hi != null ? esc(withUnit(hi, item.u)) : ""}</small></label>
     </div>
     <button class="btn primary big" type="submit">${submitLabel}</button>
-    <p class="hint left">Plus elle est serrée, plus tu prends de points… si la réponse est dedans. Tu peux écrire 2,5 M ou 10 k.</p>
+    <p class="hint left">Plus elle est serrée, plus tu prends de points… si la réponse est dedans. Tu peux écrire 10 k, 2,5 M ou 3 B (milliards).</p>
   </form>`;
 }
 /* The answer and every range on one line: each player's range as a bar in their colour, the answer as a red line.
